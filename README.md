@@ -59,15 +59,25 @@ bash Play.command
 
 On the first run, the launcher sets up `.venv-macos`, installs `requirements.txt`, and launches the game. Allow camera access when prompted (or enable Terminal under **System Settings → Privacy & Security → Camera**).
 
-### Windows
-Run **`Install.cmd`** once (with internet access) to configure 64-bit Python 3.11 and install dependencies, then double-click **`Play.cmd`** to play.
+### Windows (64-bit Windows 10 / 11)
+
+1. **Download the project**: Click **Code → Download ZIP** on GitHub and extract the folder (or run `git clone https://github.com/7g28vzxwxb-art/Escape-8AM-Class-TensorFlow.git`).
+2. **One-click setup**: Make sure you are connected to the internet, then double-click **`Install.cmd`**.
+   - It automatically checks for **64-bit Python 3.11** (and installs Python 3.11.9 for your user if missing), creates a local `.venv` environment, installs all packages in `requirements.txt` (including `tensorflow==2.16.2`, ~300 MB — please allow 1–2 minutes on the first run), and verifies the hand model.
+3. **Play the game**: Once `Install.cmd` prints `Installation complete.`, double-click **`Play.cmd`** to launch the game.
+4. **Camera access**: Allow webcam access if Windows prompts you. If the camera does not open, enable desktop app camera access under **Settings → Privacy & security → Camera**, then relaunch `Play.cmd`.
 
 ### Retraining the TensorFlow Model
 To re-run the full training pipeline, re-export weights, and regenerate the evaluation plots under `reports/`:
 
-```bash
-.venv-macos/bin/python train_gesture_tf.py
-```
+- **macOS**:
+  ```bash
+  .venv-macos/bin/python train_gesture_tf.py
+  ```
+- **Windows** (Command Prompt / PowerShell in the project folder):
+  ```bat
+  .venv\Scripts\python.exe train_gesture_tf.py
+  ```
 
 ---
 
