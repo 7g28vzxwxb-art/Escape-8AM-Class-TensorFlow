@@ -176,12 +176,14 @@ def build_gesture_model(
 class TFGestureClassifier:
     """Real-time TensorFlow spatio-temporal gesture classifier."""
 
-    # Snappy thresholds for active gameplay actions; stricter threshold for PAUSE.
+    # Snappy thresholds for active gameplay actions; PAUSE relies on the 0.22s
+    # hold timer in GestureInput so a confident TF open-palm is never vetoed
+    # when the geometric prior disagrees (0.65 * 0.90 + 0.35 * 0.03 = 0.5955).
     CLASS_THRESHOLDS = {
         1: 0.52,  # STEER
         2: 0.48,  # JUMP (V sign)
         3: 0.48,  # SLIDE (Fist)
-        4: 0.68,  # PAUSE (Open palm)
+        4: 0.58,  # PAUSE (Open palm)
     }
 
     def __init__(
@@ -194,6 +196,7 @@ class TFGestureClassifier:
         self._input_index = 0
         self._output_index = 0
         self._keras_model = None
+        self._predict_fn = None
         self.backend = "unavailable"
         self.last_probs: np.ndarray = np.zeros(NUM_CLASSES, dtype=np.float32)
         self.last_label: str = "NEUTRAL"
@@ -202,7 +205,9 @@ class TFGestureClassifier:
 
     @property
     def ready(self) -> bool:
-        return self._interpreter is not None or self._keras_model is not None
+        return self._interpreter is not None or (
+            self._keras_model is not None and self._predict_fn is not None
+        )
 
     def _load(self, tflite_path: Path, weights_path: Path) -> None:
         try:
@@ -228,15 +233,19 @@ class TFGestureClassifier:
                 with np.load(weights_path) as data:
                     weights = [data[f"w_{i}"] for i in range(len(model.weights))]
                 model.set_weights(weights)
-                self._keras_model = model
-                self._predict_fn = tf.function(
+                predict_fn = tf.function(
                     lambda x: model(x, training=False),
                     input_signature=[tf.TensorSpec(shape=[1, WINDOW_SIZE, FEATURE_DIM], dtype=tf.float32)],
                 )
-                # Warm up the compiled TensorFlow graph once at startup.
-                self._predict_fn(tf.zeros((1, WINDOW_SIZE, FEATURE_DIM), dtype=tf.float32))
+                # Warm up the compiled TensorFlow graph BEFORE marking the classifier ready.
+                predict_fn(tf.zeros((1, WINDOW_SIZE, FEATURE_DIM), dtype=tf.float32))
+                self._keras_model = model
+                self._predict_fn = predict_fn
                 self.backend = "tensorflow"
             except Exception as error:
+                self._keras_model = None
+                self._predict_fn = None
+                self.backend = "unavailable"
                 print(f"Keras model load warning: {error}", flush=True)
 
     def reset(self) -> None:
