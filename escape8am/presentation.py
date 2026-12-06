@@ -622,23 +622,6 @@ class Screen:
             self.box((198, 224, 236), (leaf.left + 14, leaf.top + 10, 47, 32), 4, (96, 61, 39))
             handle_x = leaf.right - 9 if side < 0 else leaf.left + 9
             pg.draw.circle(self.surface, AMBER, (handle_x, leaf.top + 52), 4)
-        # Check-in QR kiosk right outside the door.
-        kiosk_x = center_x + 142
-        pg.draw.ellipse(self.surface, WARM_SHADOW, (kiosk_x - 28, base_y - 6, 56, 14))
-        self.box((76, 94, 116), (kiosk_x - 6, base_y - 62, 12, 62), 3, INK)
-        self.box((52, 68, 88), (kiosk_x - 20, base_y - 6, 40, 9), 4, INK)
-        screen_rect = pg.Rect(kiosk_x - 38, base_y - 118, 76, 62)
-        self.box(NAVY, screen_rect, 8, BORDER)
-        inner = screen_rect.inflate(-10, -10)
-        self.box((28, 128, 92) if signed_in else (26, 48, 76), inner, 5)
-        if signed_in:
-            self.text("SIGNED", inner.centerx, inner.centery - 9, 13, CREAM, True, True)
-            self.text("IN!", inner.centerx, inner.centery + 9, 13, AMBER, True, True)
-        else:
-            self.text("SCAN", inner.centerx, inner.centery - 9, 12, CYAN, True, True)
-            self.text("07:59", inner.centerx, inner.centery + 9, 12, AMBER, True, True)
-            pulse = 10 + round(14 * ((t * 2.2) % 1.0))
-            pg.draw.circle(self.surface, CYAN, inner.center, pulse, 2)
 
     def _draw_speech_bubble(self, text: str, x: int, y: int) -> None:
         label = self._text_image(text, 16, NAVY, True)
@@ -658,19 +641,19 @@ class Screen:
         self._draw_classroom_gate(game.distance, signed_in, t)
 
         # Compute Nai Wa's Subway Surfers-style opening pose & trajectory.
-        start_x, start_y = center_x + 76, 422
+        start_x, start_y = center_x, 422
         if t < INTRO_CHECKIN_END:
             # Beat 1: Checking in outside the classroom.
             bob = 3.0 * abs(sin(t * pi * 3.5))
             self.runner_art.draw_pose(self.surface, start_x, start_y, progress=0.06, height=bob)
-            self._draw_speech_bubble("Quick, scan in...", start_x, start_y - 106)
+            self._draw_speech_bubble("Quick, sign in...", start_x, start_y - 106)
         elif t < INTRO_SIGNIN_END:
             # Beat 2: Signed in! Hop & turn toward the camera with a grin.
             phase = (t - INTRO_CHECKIN_END) / (INTRO_SIGNIN_END - INTRO_CHECKIN_END)
             turn = 0.06 + 0.44 * min(1.0, phase * 1.9)
             hop = 22.0 * max(0.0, sin(min(1.0, phase * 2.2) * pi))
             self.runner_art.draw_pose(self.surface, start_x, start_y, progress=turn, height=hop)
-            self._draw_speech_bubble("Signed in! Time to escape!", start_x - 12, start_y - 108 - round(hop))
+            self._draw_speech_bubble("Signed in! Time to escape!", start_x, start_y - 108 - round(hop))
         else:
             # Beat 3: Spin back around and bolt onto the XMUM track!
             phase = min(1.0, (t - INTRO_SIGNIN_END) / (INTRO_DURATION - INTRO_SIGNIN_END))
@@ -685,20 +668,6 @@ class Screen:
                 ly = int((game.distance * 1.8 + index * 125) % (HEIGHT + 80)) - 40
                 lx = ROAD_LEFT + 18 + (index % 2) * (ROAD_RIGHT - ROAD_LEFT - 36)
                 pg.draw.line(self.surface, LANE_MARK, (lx, ly), (lx, ly + 42), 2)
-
-        # Top storyline caption pill.
-        if t < INTRO_CHECKIN_END:
-            banner = "07:59  Outside Classroom A1-203 — Checking in..."
-            accent = NAVY
-        elif t < INTRO_SIGNIN_END:
-            banner = "SIGNED IN!  Now slip out before roll call!"
-            accent = GREEN
-        else:
-            banner = "GO!  ESCAPE THE 8 AM CLASS!"
-            accent = TERRACOTTA
-        pill = pg.Rect(center_x - 230, 26, 460, 44)
-        self.box(accent, pill, 14, CREAM)
-        self.text(banner, pill.centerx, pill.centery, 19, CREAM, True, True)
 
     def _draw_intro_signin_card(self, game: Game) -> None:
         t = game.scene_time
@@ -764,10 +733,6 @@ class Screen:
             if phase < 0.72:
                 self._draw_speech_bubble("Back at Ling Yun 8!", x, y - round(base.get_height() * scale) - 24)
 
-        pill = pg.Rect(WIDTH // 2 - 235, 26, 470, 46)
-        self.box(GREEN, pill, 14, CREAM)
-        self.text("100%  Escaped into Ling Yun 8 Dorm!", pill.centerx, pill.centery, 20, CREAM, True, True)
-
     @lru_cache(maxsize=6)
     def _load_crash_frame(self, index: int, size: tuple[int, int]) -> pg.Surface:
         image = pg.image.load(self.crash_frame_paths[index]).convert()
@@ -779,16 +744,12 @@ class Screen:
         self.surface.blit(self.dim, (0, 0))
 
         center_x = WIDTH // 2
-        pill = pg.Rect(center_x - 245, 22, 490, 44)
-        self.box(TERRACOTTA, pill, 14, CREAM)
-        self.text(f"OUCH!  Tripped on {game.hit_name}!", pill.centerx, pill.centery, 19, CREAM, True, True)
-
         if self.crash_frame_paths:
             total = len(self.crash_frame_paths)
             idx = min(total - 1, max(0, int(game.scene_time * CRASH_FPS)))
             video_size = (368, 570)
             video_rect = pg.Rect(0, 0, *video_size)
-            video_rect.center = (center_x, 384)
+            video_rect.center = (center_x, HEIGHT // 2 - 4)
             frame_card = video_rect.inflate(24, 34)
             frame_card.centery += 4
             self.campus_card(frame_card, 20)
